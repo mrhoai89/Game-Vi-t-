@@ -203,4 +203,108 @@
       setTimeout(enemyTurn, 1200);
     }
 
-    function useUltimate() {
+      function useUltimate() {
+      if (!isPlayerTurn || selectedIndex === null) return;
+      var caster = playerTeam[selectedIndex];
+      if (caster.rage < 100) return;
+      caster.rage = 0;
+      isPlayerTurn = false;
+      selectedIndex = null;
+
+      if (caster.skillType === "heal") {
+        var healVal = Math.round(caster.atk * 1.4);
+        playerTeam.forEach(function(t, i) {
+          if (t.hp > 0) {
+            t.hp = Math.min(t.maxHp, t.hp + healVal);
+            setTimeout(function() { showFloat("player-" + i, "+" + healVal, "#2ecc71"); }, 50);
+          }
+        });
+        renderBoards();
+        setLog("✨ <b>" + caster.name + "</b> dùng <b>[" + caster.skillName + "]</b> hồi <b>" + healVal + " HP</b> toàn đội!");
+      } else if (caster.skillType === "aoe") {
+        var aoeVal = Math.round(caster.atk * 1.15);
+        enemyTeam.forEach(function(t, i) {
+          if (t.hp > 0) {
+            t.hp -= aoeVal;
+            t.rage = Math.min(100, t.rage + 20);
+            setTimeout(function() {
+              var el = document.getElementById("enemy-" + i);
+              if (el) el.classList.add("hit");
+              showFloat("enemy-" + i, "-" + aoeVal, "#ffa502");
+            }, 50);
+          }
+        });
+        renderBoards();
+        setLog("🐉 <b>" + caster.name + "</b> tung <b>[" + caster.skillName + "]</b> gây <b>" + aoeVal + "</b> sát thương toàn địch!");
+      } else {
+        var alive = [];
+        enemyTeam.forEach(function(t, i) { if (t.hp > 0) alive.push(i); });
+        var targetIdx = alive[Math.floor(Math.random() * alive.length)];
+        var nukeVal = Math.round(caster.atk * 2.1);
+        enemyTeam[targetIdx].hp -= nukeVal;
+        renderBoards();
+        var el = document.getElementById("enemy-" + targetIdx);
+        if (el) el.classList.add("hit");
+        showFloat("enemy-" + targetIdx, "-" + nukeVal, "#ff4757");
+        setLog("💥 <b>" + caster.name + "</b> dùng <b>[" + caster.skillName + "]</b> đánh <b>" + enemyTeam[targetIdx].name + "</b> mất <b>" + nukeVal + "</b> máu!");
+      }
+      if (checkEnd()) return;
+      setTimeout(enemyTurn, 1300);
+    }
+
+    function enemyTurn() {
+      var aliveE = [];
+      var aliveP = [];
+      enemyTeam.forEach(function(t, i) { if (t.hp > 0) aliveE.push(i); });
+      playerTeam.forEach(function(t, i) { if (t.hp > 0) aliveP.push(i); });
+      if (aliveE.length === 0 || aliveP.length === 0) return;
+
+      var eIdx = aliveE[Math.floor(Math.random() * aliveE.length)];
+      var pIdx = aliveP[Math.floor(Math.random() * aliveP.length)];
+      var atkUnit = enemyTeam[eIdx];
+      var defUnit = playerTeam[pIdx];
+
+      if (atkUnit.rage >= 100) {
+        atkUnit.rage = 0;
+        var ultDmg = Math.round(atkUnit.atk * 1.6);
+        defUnit.hp -= ultDmg;
+        renderBoards();
+        var el = document.getElementById("player-" + pIdx);
+        if (el) el.classList.add("hit");
+        showFloat("player-" + pIdx, "-" + ultDmg, "#ff4757");
+        setLog("🔥 Địch <b>" + atkUnit.name + "</b> tung <b>[" + atkUnit.skillName + "]</b> đánh <b>" + defUnit.name + "</b> mất <b>" + ultDmg + "</b> máu!");
+      } else {
+        var dmg = atkUnit.atk;
+        var bonus = "";
+        if (KHAC_CHE[atkUnit.phe] === defUnit.phe) { dmg = Math.round(dmg * 1.25); bonus = " (Khắc hệ!)"; }
+        defUnit.hp -= dmg;
+        atkUnit.rage = Math.min(100, atkUnit.rage + 50);
+        defUnit.rage = Math.min(100, defUnit.rage + 25);
+        renderBoards();
+        var el2 = document.getElementById("player-" + pIdx);
+        if (el2) el2.classList.add("hit");
+        showFloat("player-" + pIdx, "-" + dmg, "#ff4757");
+        setLog("🗡️ Địch <b>" + atkUnit.name + "</b> đánh <b>" + defUnit.name + "</b> mất <b>" + dmg + "</b> máu!" + bonus);
+      }
+
+      if (checkEnd()) return;
+      setTimeout(function() {
+        isPlayerTurn = true;
+        setLog("Đến lượt bạn: Chọn tướng để xuất chiêu!");
+        renderBoards();
+      }, 1000);
+    }
+
+    function checkEnd() {
+      var pOk = playerTeam.some(function(t) { return t.hp > 0; });
+      var eOk = enemyTeam.some(function(t) { return t.hp > 0; });
+      if (!eOk) { setLog("🎉 CHIẾN THẮNG! Đội hình của bạn đã toàn thắng!"); document.getElementById("reset-btn").style.display = "inline-block"; document.getElementById("ult-btn").style.display = "none"; return true; }
+      if (!pOk) { setLog("💀 THẤT BẠI! Toàn bộ tướng phe ta đã gục ngã!"); document.getElementById("reset-btn").style.display = "inline-block"; document.getElementById("ult-btn").style.display = "none"; return true; }
+      return false;
+    }
+
+    initGame();
+  </script>
+</body>
+</html>
+
