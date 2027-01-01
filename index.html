@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>100 Tướng Việt - Cinematic</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+body{font-family:sans-serif;background:radial-gradient(circle at 50% 40%,#2a1b3d,#0d0b14);color:#fff;margin:0;padding:8px;text-align:center;height:100vh;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+body.shake{animation:cam 0.35s both}
+@keyframes cam{10%,90%{transform:translate(-3px,2px)}20%,80%{transform:translate(5px,-3px)}30%,50%,70%{transform:translate(-7px,4px)}40%,60%{transform:translate(7px,-2px)}}
+.top{display:flex;justify-content:space-between;align-items:center}
+h2{color:#fbbf24;margin:0;font-size:15px}
+.abtn{background:#334155;color:#fff;border:1px solid #64748b;padding:5px 10px;border-radius:15px;font-size:11px;font-weight:bold}
+.abtn.on{background:#16a34a;border-color:#4ade80}
+.arena{flex:1;display:flex;flex-direction:column;justify-content:space-around;position:relative}
+.row{display:flex;justify-content:space-around;align-items:center;height:42%}
+.unit{width:30%;max-width:110px;position:relative;display:flex;flex-direction:column;align-items:center;transition:transform 0.25s}
+.unit.sel .sw{filter:drop-shadow(0 0 12px #fbbf24);transform:translateY(-8px) scale(1.08)}
+.unit.ult .sw{filter:drop-shadow(0 0 14px #f97316)}
+.unit.dead{opacity:0.2;filter:grayscale(100%);pointer-events:none}
+.sw{width:86px;height:90px;animation:br 2s infinite}
+@keyframes br{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+.sw img{width:100%;height:100%;object-fit:contain;border-radius:12px;background:#fff;padding:2px;box-shadow:0 6px 14px rgba(0,0,0,0.6)}
+.hud{width:100%;background:rgba(15,23,42,0.85);border:1px solid #334155;border-radius:6px;padding:3px;margin-top:4px}
+.nm{font-size:10px;font-weight:bold;color:#fbbf24;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{background:#1e293b;height:5px;border-radius:3px;overflow:hidden;margin:2px 0}
+.hp{background:#22c55e;height:100%;transition:width 0.3s}
+.rg{background:#f59e0b;height:100%;transition:width 0.3s}
+.slash{position:fixed;width:130px;height:8px;background:linear-gradient(90deg,transparent,#fff,#38bdf8,#fbbf24);border-radius:50%;box-shadow:0 0 18px #38bdf8;pointer-events:none;z-index:90;animation:cut 0.3s forwards}
+@keyframes cut{0%{transform:translate(-50%,-50%) rotate(-35deg) scaleX(0.1);opacity:1}100%{transform:translate(-50%,-50%) rotate(-35deg) scaleX(1.4);opacity:0}}
+.pt{position:fixed;width:8px;height:8px;border-radius:50%;pointer-events:none;z-index:95;animation:spk 0.5s forwards}
+@keyframes spk{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(0.1)}}
+.dmg{position:absolute;top:10%;left:50%;transform:translateX(-50%);font-weight:900;font-size:20px;text-shadow:0 2px 6px #000;pointer-events:none;z-index:80;animation:up 0.8s forwards}
+@keyframes up{0%{opacity:1;top:15%}100%{opacity:0;top:-25%}}
+.unit.hit .sw{animation:uh 0.35s}
+@keyframes uh{0%,100%{transform:translateX(0);filter:brightness(1)}25%{transform:translateX(-12px);filter:brightness(2.5)}75%{transform:translateX(12px);filter:brightness(2)}}
+.bot{background:rgba(15,23,42,0.92);border-top:1px solid #334155;padding:6px;border-radius:12px}
+#log{font-size:12px;min-height:32px;display:flex;align-items:center;justify-content:center}
+.btn{border:none;padding:8px 16px;border-radius:20px;font-weight:bold;font-size:12.5px;margin:3px}
+#ubtn{background:#dc2626;color:#fff;display:none}
+#rbtn{background:#fbbf24;color:#000;display:none}
+</style>
+</head>
+<body>
+<div class="top">
+  <h2>⚔️ 100 TƯỚNG VIỆT</h2>
+  <button id="abtn" class="abtn" onclick="tAuto()">🎬 Tự Đấu: TẮT</button>
+</div>
+<div class="arena">
+  <div class="row" id="er"></div>
+  <div class="row" id="pr"></div>
+</div>
+<div class="bot">
+  <div id="log">Chạm tướng phe ta hoặc bật Tự Đấu!</div>
+  <button id="ubtn" class="btn" onclick="ult()">🔥 TUYỆT CHIÊU</button>
+  <button id="rbtn" class="btn" onclick="init()">🔄 Trận Mới</button>
+</div>
+<script>
+var DB=[
+  {n:"Kinh Dương Vương",p:"Rồng",m:1550,a:340,s:"Long Vương Chấn",t:"aoe",i:"1000004414.png"},
+  {n:"Âu Cơ",p:"Tiên",m:1350,a:310,s:"Tiên Mẫu Ban Phúc",t:"heal",i:"1000004416.png"},
+  {n:"Thanh Long Tướng",p:"Rồng",m:1450,a:370,s:"Thương Rồng Phá",t:"nuke",i:"1000004449.png"},
+  {n:"Thần Nông Đế",p:"Sơn Thần",m:1600,a:300,s:"Địa Chấn Sơn Lâm",t:"aoe",i:"1000004414.png"},
+  {n:"Tiên Dung",p:"Tiên",m:1300,a:320,s:"Linh Khí Hồi Sinh",t:"heal",i:"1000004416.png"},
+  {n:"Hắc Long Sứ",p:"Thủy Tộc",m:1420,a:365,s:"Thủy Long Nộ",t:"nuke",i:"1000004449.png"}
+];
+var KC={"Sơn Thần":"Thủy Tộc","Thủy Tộc":"Rồng","Rồng":"Nhân Giới","Nhân Giới":"Tiên","Tiên":"Sơn Thần"};
+var pT=[],eT=[],sel=null,turn=true,auto=false,over=false;
+
+function tAuto(){
+  auto=!auto;
+  var b=document.getElementById("abtn");
+  b.innerText=auto?"🎬 Tự Đấu: BẬT":"🎬 Tự Đấu: TẮT";
+  b.className="abtn"+(auto?" on":"");
+  if(auto&&turn&&!over)aiPlay();
+}
+function init(){
+  var s=DB.slice().sort(function(){return Math.random()-0.5});
+  pT=[];eT=[];over=false;sel=null;turn=true;
+  for(var i=0;i<3;i++){
+    pT.push(Object.assign({},s[i],{hp:s[i].m,rg:50}));
+    eT.push(Object.assign({},s[i+3],{hp:s[i+3].m,rg:50}));
+  }
+  document.getElementById("rbtn").style.display="none";
+  document.getElementById("ubtn").style.display="none";
+  msg(auto?"🎬 Đang tự động giao tranh...":"Chạm tướng phe ta bên dưới!");
+  draw();
+  if(auto)setTimeout(aiPlay,700);
+}
+function msg(t){document.getElementById("log").innerHTML=t}
+function pop(id,txt,col){
+  var el=document.getElementById(id);if(!el)return;
+  var d=document.createElement("div");d.className="dmg";d.style.color=col;d.innerText=txt;
+  el.appendChild(d);setTimeout(function(){d.remove()},800);
+}
+function fx(id,isUlt){
+  var el=document.getElementById(id);if(!el)return;
+  el.classList.add("hit");setTimeout(function(){el.classList.remove("hit")},350);
+  document.body.classList.add("shake");setTimeout(function(){document.body.classList.remove("shake")},350);
+  var r=el.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  var sl=document.createElement("div");sl.className="slash";sl.style.left=cx+"px";sl.style.top=cy+"px";
+  document.body.appendChild(sl);setTimeout(function(){sl.remove()},300);
+  for(var k=0;k<(isUlt?14:7);k++){
+    var pt=document.createElement("div");pt.className="pt";
+    pt.style.left=cx+"px";pt.style.top=cy+"px";pt.style.background=isUlt?"#fbbf24":"#38bdf8";
+    var a=Math.random()*6.28,dist=40+Math.random()*60;
+    pt.style.setProperty("--x",Math.cos(a)*dist+"px");pt.style.setProperty("--y",Math.sin(a)*dist+"px");
+    document.body.appendChild(pt);(function(p){setTimeout(function(){p.remove()},500)})(pt);
+  }
+}
+function dash(aId,tId,cb){
+  var a=document.getElementById(aId),t=document.getElementById(tId);
+  if(!a||!t){cb();return}
+  var ar=a.getBoundingClientRect(),tr=t.getBoundingClientRect();
+  a.style.zIndex="70";
+  a.style.transform="translate("+(tr.left-ar.left)*0.85+"px,"+(tr.top-ar.top)*0.85+"px) scale(1.25)";
+  setTimeout(function(){cb();a.style.transform="";setTimeout(function(){a.style.zIndex=""},250)},220);
+}
+function mkUnit(u,id,isP,idx){
+  var d=document.createElement("div");d.id=id;
+  d.className="unit"+(u.hp<=0?" dead":"")+(isP&&sel===idx?" sel":"")+(u.rg>=100&&u.hp>0?" ult":"");
+  var sw=document.createElement("div");sw.className="sw";
+  var im=document.createElement("img");im.src=u.i;sw.appendChild(im);
+  var hd=document.createElement("div");hd.className="hud";
+  var nm=document.createElement("div");nm.className="nm";nm.innerText=u.n;
+  var b1=document.createElement("div");b1.className="bar";
+  var hp=document.createElement("div");hp.className="hp";hp.style.width=Math.max(0,u.hp/u.m*100)+"%";b1.appendChild(hp);
+  var b2=document.createElement("div");b2.className="bar";b2.style.height="4px";
+  var rg=document.createElement("div");rg.className="rg";rg.style.width=u.rg+"%";b2.appendChild(rg);
+  hd.appendChild(nm);hd.appendChild(b1);hd.appendChild(b2);
+  d.appendChild(sw);d.appendChild(hd);
+  d.onclick=function(){isP?pick(idx):atk(idx)};
+  return d;
+}
+function draw(){
+  var pr=document.getElementById("pr"),er=document.getElementById("er");
+  pr.innerHTML="";er.innerHTML="";
+  pT.forEach(function(u,i){pr.appendChild(mkUnit(u,"p-"+i,true,i))});
+  eT.forEach(function(u,i){er.appendChild(mkUnit(u,"e-"+i,false,i))});
+  var ub=document.getElementById("ubtn");
+  if(!auto&&turn&&sel!==null&&pT[sel].rg>=100){ub.style.display="inline-block";ub.innerText="🔥 "+pT[sel].s}
+  else{ub.style.display="none"}
+}
+function pick(i){
+  if(auto||!turn||pT[i].hp<=0)return;
+  sel=i;var u=pT[i];
+  msg(u.rg>=100?"⚡ <b>"+u.n+"</b> đầy Nộ! Bấm nút lửa hoặc chạm địch.":"Đã chọn <b>"+u.n+"</b>. Chạm kẻ địch để đâm!");
+  draw();
+}
+function aiPlay(){
+  if(!auto||!turn||over)return;
+  var ap=[],ae=[];
+  pT.forEach(function(x,i){if(x.hp>0)ap.push(i)});
+  eT.forEach(function(x,i){if(x.hp>0)ae.push(i)});
+  if(!ap.length||!ae.length)return;
+  sel=ap[Math.floor(Math.random()*ap.length)];
+  if(pT[sel].rg>=100)ult();else atk(ae[Math.floor(Math.random()*ae.length)]);
+}
+function atk(ei){
+  if(!turn||sel===null||eT[ei].hp<=0)return;
+  var pi=sel,u=pT[pi],v=eT[ei];turn=false;sel=null;draw();
+  dash("p-"+pi,"e-"+ei,function(){
+    var dmg=u.a,b="";if(KC[u.p]===v.p){dmg=Math.round(dmg*1.25);b=" (Khắc hệ!)"}
+    v.hp-=dmg;u.rg=Math.min(100,u.rg+50);v.rg=Math.min(100,v.rg+25);
+    draw();fx("e-"+ei,false);pop("e-"+ei,"-"+dmg,"#ff4757");
+    msg("⚔️ <b>"+u.n+"</b> đâm <b>"+v.n+"</b> mất <b>"+dmg+"</b> máu!"+b);
+    if(!end())setTimeout(ai,1000);
+  });
+}
+function ult(){
+  if(!turn||sel===null||pT[sel].rg<100)return;
+  var pi=sel,u=pT[pi];u.rg=0;turn=false;sel=null;draw();
+  var ti=0;for(var k=0;k<eT.length;k++){if(eT[k].hp>0){ti=k;break}}
+  dash("p-"+pi,"e-"+ti,function(){
+    if(u.t==="heal"){
+var h=Math.round(u.a*1.4);
+pT.forEach(function(x,i){if(x.hp>0){x.hp=Math.min(x.m,x.hp+h);setTimeout(function(){pop("p-"+i,"+"+h,"#4ade80")},50)}});
+draw();msg("✨ <b>"+u.n+"</b> hồi <b>"+h+"</b> HP toàn đội!");
+}else if(u.t==="aoe"){
+var d=Math.round(u.a*1.15);
+eT.forEach(function(x,i){if(x.hp>0){x.hp-=d;x.rg=Math.min(100,x.rg+20);setTimeout(function(){fx("e-"+i,true);pop("e-"+i,"-"+d,"#fb923c")},50)}});
+draw();msg("🐉 <b>"+u.n+"</b> quét toàn địch mất <b>"+d+"</b> máu!");
+}else{
+var al=[];eT.forEach(function(x,i){if(x.hp>0)al.push(i)});
+var rti=al[Math.floor(Math.random()*al.length)],nk=Math.round(u.a*2.1);
+eT[rti].hp-=nk;draw();fx("e-"+rti,true);pop("e-"+rti,"-"+nk+"!","#ef4444");
+msg("💥 <b>"+u.n+"</b> đâm xuyên <b>"+eT[rti].n+"</b> mất <b>"+nk+"</b> máu!");
+}
+if(!end())setTimeout(ai,1100);
+});
+}
+function ai(){
+var ae=[],ap=[];
+eT.forEach(function(x,i){if(x.hp>0)ae.push(i)});
+pT.forEach(function(x,i){if(x.hp>0)ap.push(i)});
+if(!ae.length||!ap.length)return;
+var ei=ae[Math.floor(Math.random()*ae.length)],pi=ap[Math.floor(Math.random()*ap.length)];
+var u=eT[ei],v=pT[pi];
+dash("e-"+ei,"p-"+pi,function(){
+if(u.rg>=100){
+u.rg=0;var ud=Math.round(u.a*1.6);v.hp-=ud;draw();fx("p-"+pi,true);pop("p-"+pi,"-"+ud,"#ef4444");
+msg("🔥 Địch <b>"+u.n+"</b> tung tuyệt chiêu mất <b>"+ud+"</b> máu!");
+}else{
+var dmg=u.a,b="";if(KC[u.p]===v.p){dmg=Math.round(dmg*1.25);b=" (Khắc hệ!)"}
+v.hp-=dmg;u.rg=Math.min(100,u.rg+50);v.rg=Math.min(100,v.rg+25);draw();fx("p-"+pi,false);pop("p-"+pi,"-"+dmg,"#ef4444");
+msg("🗡️ Địch <b>"+u.n+"</b> đâm <b>"+v.n+"</b> mất <b>"+dmg+"</b> máu!"+b);
+}
+if(!end())setTimeout(function(){turn=true;draw();if(auto)aiPlay();else msg("Lượt của bạn: Chọn tướng xuất kích!")},900);
+});
+}
+function end(){
+if(!eT.some(function(x){return x.hp>0})){over=true;msg("🎉 CHIẾN THẮNG!");document.getElementById("rbtn").style.display="inline-block";document.getElementById("ubtn").style.display="none";return true}
+if(!pT.some(function(x){return x.hp>0})){over=true;msg("💀 THẤT BẠI!");document.getElementById("rbtn").style.display="inline-block";document.getElementById("ubtn").style.display="none";return true}
+return false;
+}
+init();
+</script>
+</body>
+</html>
