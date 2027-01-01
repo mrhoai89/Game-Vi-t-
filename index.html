@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Đại Chiến 100 Tướng Việt - v3.0</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-tap-highlight-color:transparent}
+body{font-family:sans-serif;background:radial-gradient(circle,#1e293b,#090d16);color:#fff;margin:0;padding:8px;text-align:center;min-height:100vh;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden}
+h2{color:#fbbf24;margin:4px 0;font-size:16px;text-shadow:0 2px 4px #000}
+.lbl{font-size:11px;color:#94a3b8;margin:2px 0}
+.board{display:flex;justify-content:center;gap:8px;margin:4px 0;min-height:160px;position:relative}
+.card{background:linear-gradient(145deg,#1e293b,#0f172a);border:2px solid #3b82f6;border-radius:10px;width:31%;max-width:118px;padding:5px;position:relative;transition:transform 0.22s cubic-bezier(0.2,0.8,0.2,1),box-shadow 0.2s}
+.card.enemy{border-color:#ef4444}
+.card.sel{border-color:#fbbf24;transform:translateY(-10px);box-shadow:0 8px 18px rgba(251,191,36,0.65)}
+.card.ult{border-color:#f97316;box-shadow:0 0 15px rgba(249,115,22,0.95)}
+.card.dead{opacity:0.25;filter:grayscale(100%);pointer-events:none}
+.card.flash-hit{filter:brightness(2.5) contrast(1.5)}
+.card img{width:100%;height:82px;object-fit:contain;background:#fff;border-radius:6px;transition:transform 0.2s}
+.tag{font-size:9px;padding:2px 5px;border-radius:4px;display:inline-block;margin-top:3px;font-weight:bold}
+.t-tien{background:#9333ea}.t-rong{background:#ea580c}.t-son{background:#16a34a}.t-thuy{background:#0284c7}
+.name{font-weight:bold;font-size:11px;margin:3px 0;color:#fbbf24;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{background:#334155;height:6px;border-radius:3px;overflow:hidden;margin:2px 0}
+.hp{background:#22c55e;height:100%;transition:width 0.3s}
+.rg{background:#f59e0b;height:100%;transition:width 0.3s}
+.st{font-size:9px;color:#cbd5e1}
+#log{background:rgba(30,58,138,0.9);border:1px solid #3b82f6;border-radius:8px;padding:8px;margin:4px auto;width:96%;max-width:400px;min-height:44px;font-size:12.5px;display:flex;align-items:center;justify-content:center}
+.btn{border:none;padding:9px 18px;border-radius:20px;font-weight:bold;font-size:13px;margin:3px;cursor:pointer}
+#ult-btn{background:linear-gradient(45deg,#dc2626,#ea580c);color:#fff;display:none;box-shadow:0 0 12px rgba(239,68,68,0.8)}
+#rst-btn{background:#fbbf24;color:#000;display:none}
+.dmg{position:absolute;top:25%;left:50%;transform:translateX(-50%);font-weight:900;font-size:19px;text-shadow:0 2px 4px #000;pointer-events:none;z-index:40;animation:up 0.85s forwards}
+.slash-fx{position:absolute;top:15%;left:10%;width:80%;height:70%;pointer-events:none;z-index:35;animation:slashAnim 0.35s ease-out forwards}
+.slash-line{position:absolute;top:50%;left:-10%;width:120%;height:6px;background:linear-gradient(90deg,transparent,#fff,#fbbf24,transparent);border-radius:50%;box-shadow:0 0 12px #fbbf24,0 0 20px #ef4444;transform:rotate(-35deg)}
+.slash-line2{position:absolute;top:50%;left:-10%;width:120%;height:4px;background:linear-gradient(90deg,transparent,#fff,#38bdf8,transparent);border-radius:50%;box-shadow:0 0 10px #38bdf8;transform:rotate(35deg)}
+@keyframes slashAnim{0%{opacity:0;transform:scale(0.3)}40%{opacity:1;transform:scale(1.15)}100%{opacity:0;transform:scale(1.3)}}
+@keyframes up{0%{opacity:1;top:25%}100%{opacity:0;top:-20%}}
+@keyframes shk{0%,100%{transform:translateX(0)}20%{transform:translateX(-10px) rotate(-3deg)}50%{transform:translateX(10px) rotate(3deg)}80%{transform:translateX(-6px)}}
+.hit{animation:shk 0.35s}
+</style>
+</head>
+<body>
+<div>
+  <h2>ĐẠI CHIẾN 100 TƯỚNG VIỆT</h2>
+  <div class="lbl">ĐỘI HÌNH ĐỊCH</div>
+  <div class="board" id="e-board"></div>
+</div>
+<div>
+  <div id="log">Chạm vào 1 tướng phe ta bên dưới!</div>
+  <button id="ult-btn" class="btn" onclick="doUlt()">🔥 TUNG TUYỆT CHIÊU</button>
+  <button id="rst-btn" class="btn" onclick="init()">🔄 Chơi Lại</button>
+</div>
+<div>
+  <div class="lbl">ĐỘI HÌNH CỦA BẠN</div>
+  <div class="board" id="p-board"></div>
+</div>
+<script>
+var DB=[
+  {n:"Kinh Dương Vương",p:"Rồng",c:"t-rong",m:1550,a:340,s:"Long Vương Chấn",t:"aoe",i:"1000004414.png"},
+  {n:"Âu Cơ",p:"Tiên",c:"t-tien",m:1350,a:310,s:"Tiên Mẫu Ban Phúc",t:"heal",i:"1000004416.png"},
+  {n:"Thanh Long Tướng",p:"Rồng",c:"t-rong",m:1450,a:370,s:"Thương Rồng Phá",t:"nuke",i:"1000004449.png"},
+  {n:"Thần Nông Đế",p:"Sơn Thần",c:"t-son",m:1600,a:300,s:"Địa Chấn Sơn Lâm",t:"aoe",i:"1000004414.png"},
+  {n:"Tiên Dung",p:"Tiên",c:"t-tien",m:1300,a:320,s:"Linh Khí Hồi Sinh",t:"heal",i:"1000004416.png"},
+  {n:"Hắc Long Sứ",p:"Thủy Tộc",c:"t-thuy",m:1420,a:365,s:"Thủy Long Nộ",t:"nuke",i:"1000004449.png"}
+];
+var KC={"Sơn Thần":"Thủy Tộc","Thủy Tộc":"Rồng","Rồng":"Nhân Giới","Nhân Giới":"Tiên","Tiên":"Sơn Thần"};
+var pT=[],eT=[],sel=null,turn=true;
+
+function init(){
+  var s=DB.slice().sort(function(){return Math.random()-0.5});
+  pT=[];eT=[];
+  for(var i=0;i<3;i++){
+    pT.push({n:s[i].n,p:s[i].p,c:s[i].c,m:s[i].m,hp:s[i].m,a:s[i].a,s:s[i].s,t:s[i].t,i:s[i].i,rg:50});
+    eT.push({n:s[i+3].n,p:s[i+3].p,c:s[i+3].c,m:s[i+3].m,hp:s[i+3].m,a:s[i+3].a,s:s[i+3].s,t:s[i+3].t,i:s[i+3].i,rg:50});
+  }
+  sel=null;turn=true;
+  document.getElementById("rst-btn").style.display="none";
+  document.getElementById("ult-btn").style.display="none";
+  log("Chạm vào 1 tướng phe ta bên dưới!");
+  draw();
+}
+function log(t){document.getElementById("log").innerHTML=t}
+function pop(id,txt,col){
+  var el=document.getElementById(id);if(!el)return;
+  var d=document.createElement("div");d.className="dmg";d.style.color=col;d.innerText=txt;
+  el.appendChild(d);setTimeout(function(){d.remove()},850);
+}
+function slashEffect(targetId,isDouble){
+  var el=document.getElementById(targetId);if(!el)return;
+  el.classList.add("flash-hit");
+  setTimeout(function(){el.classList.remove("flash-hit")},150);
+  var fx=document.createElement("div");fx.className="slash-fx";
+  fx.innerHTML='<div class="slash-line"></div>'+(isDouble?'<div class="slash-line2"></div>':'');
+  el.appendChild(fx);setTimeout(function(){fx.remove()},350);
+}
+function lungeAttack(attackerId,targetId,callback){
+  var aEl=document.getElementById(attackerId),tEl=document.getElementById(targetId);
+  if(!aEl||!tEl){callback();return}
+  var aRect=aEl.getBoundingClientRect(),tRect=tEl.getBoundingClientRect();
+  var dx=(tRect.left-aRect.left)*0.82;
+  var dy=(tRect.top-aRect.top)*0.82;
+  aEl.style.zIndex="50";
+  aEl.style.transform="translate("+dx+"px,"+dy+"px) scale(1.18) rotate("+(dy<0?"-8deg":"8deg")+")";
+  setTimeout(function(){
+    callback();
+    aEl.style.transform="";
+    setTimeout(function(){aEl.style.zIndex=""},220);
+  },220);
+}
+function draw(){
+  var pb=document.getElementById("p-board"),eb=document.getElementById("e-board");
+  pb.innerHTML="";eb.innerHTML="";
+  pT.forEach(function(u,i){
+    var d=document.createElement("div");d.id="p-"+i;
+    d.className="card"+(u.hp<=0?" dead":"")+(sel===i?" sel":"")+(u.rg>=100&&u.hp>0?" ult":"");
+    d.innerHTML='<img src="'+u.i+'"><div class="tag '+u.c+'">'+u.p+'</div><div class="name">'+u.n+'</div><div class="bar"><div class="hp" style="width:'+Math.max(0,u.hp/u.m*100)+'%"></div></div><div class="bar" style="height:4px"><div class="rg" style="width:'+u.rg+'%"></div></div><div class="st">HP:'+Math.max(0,u.hp)+' | Nộ:'+u.rg+'%</div>';
+    d.onclick=function(){pick(i)};pb.appendChild(d);
+  });
+  eT.forEach(function(u,i){
+    var d=document.createElement("div");d.id="e-"+i;
+    d.className="card enemy"+(u.hp<=0?" dead":"")+(u.rg>=100&&u.hp>0?" ult":"");
+    d.innerHTML='<img src="'+u.i+'"><div class="tag '+u.c+'">'+u.p+'</div><div class="name">'+u.n+'</div><div class="bar"><div class="hp" style="width:'+Math.max(0,u.hp/u.m*100)+'%"></div></div><div class="bar" style="height:4px"><div class="rg" style="width:'+u.rg+'%"></div></div><div class="st">HP:'+Math.max(0,u.hp)+' | Nộ:'+u.rg+'%</div>';
+    d.onclick=function(){atk(i)};eb.appendChild(d);
+  });
+  var ub=document.getElementById("ult-btn");
+  if(turn&&sel!==null&&pT[sel].rg>=100){ub.style.display="inline-block";ub.innerText="🔥 "+pT[sel].s}
+  else{ub.style.display="none"}
+}
+function pick(i){
+  if(!turn||pT[i].hp<=0)return;
+  sel=i;var u=pT[i];
+  log(u.rg>=100?"⚡ <b>"+u.n+"</b> đầy Nộ! Bấm nút đỏ hoặc chạm địch để đâm chiêu.":"Đã chọn <b>"+u.n+"</b>. Chạm vào tướng địch để lao tới đâm!");
+  draw();
+}
+function atk(ei){
+  if(!turn||sel===null||eT[ei].hp<=0)return;
+  var pi=sel,u=pT[pi],v=eT[ei];
+  turn=false;sel=null;draw();
+  lungeAttack("p-"+pi,"e-"+ei,function(){
+    var dmg=u.a,b="";
+    if(KC[u.p]===v.p){dmg=Math.round(dmg*1.25);b=" (Khắc hệ!)"}
+    v.hp-=dmg;u.rg=Math.min(100,u.rg+50);v.rg=Math.min(100,v.rg+25);
+    draw();
+    var eEl=document.getElementById("e-"+ei);if(eEl)eEl.classList.add("hit");
+    slashEffect("e-"+ei,false);
+    pop("e-"+ei,"-"+dmg,"#ff4757");
+    log("⚔️ <b>"+u.n+"</b> phóng tới đâm <b>"+v.n+"</b> mất <b>"+dmg+"</b> máu!"+b);
+    if(!end())setTimeout(ai,1100);
+  });
+}
+function doUlt(){
+  if(!turn||sel===null||pT[sel].rg<100)return;
+  var pi=sel,u=pT[pi];
+  u.rg=0;turn=false;sel=null;draw();
+  var targetIdx=0;
+  for(var k=0;k<eT.length;k++){if(eT[k].hp>0){targetIdx=k;break}}
+  lungeAttack("p-"+pi,"e-"+targetIdx,function(){
+    if(u.t==="heal"){
+      var h=Math.round(u.a*1.4);
+      pT.forEach(function(x,idx){if(x.hp>0){x.hp=Math.min(x.m,x.hp+h);setTimeout(function(){pop("p-"+idx,"+"+h,"#22c55e")},50)}});
+      draw();log("✨ <b>"+u.n+"</b> dùng <b>["+u.s+"]</b> hồi <b>"+h+"</b> máu toàn đội!");
+    }else if(u.t==="aoe"){
+      var d=Math.round(u.a*1.15);
+      eT.forEach(function(x,idx){if(x.hp>0){x.hp-=d;x.rg=Math.min(100,x.rg+20);setTimeout(function(){var el=document.getElementById("e-"+idx);if(el)el.classList.add("hit");slashEffect("e-"+idx,true);pop("e-"+idx,"-"+d,"#f97316")},50)}});
+draw();log("🐉 <b>"+u.n+"</b> tung <b>["+u.s+"]</b> chém quét toàn địch mất <b>"+d+"</b> máu!");
+}else{
+var al=[];eT.forEach(function(x,idx){if(x.hp>0)al.push(idx)});
+var ti=al[Math.floor(Math.random()*al.length)],nk=Math.round(u.a*2.1);
+eT[ti].hp-=nk;draw();
+var el=document.getElementById("e-"+ti);if(el)el.classList.add("hit");
+slashEffect("e-"+ti,true);
+pop("e-"+ti,"-"+nk+"!","#ef4444");
+log("💥 <b>"+u.n+"</b> đâm xuyên <b>["+u.s+"]</b> khiến <b>"+eT[ti].n+"</b> mất <b>"+nk+"</b> máu!");
+}
+if(!end())setTimeout(ai,1200);
+});
+}
+function ai(){
+var ae=[],ap=[];
+eT.forEach(function(x,i){if(x.hp>0)ae.push(i)});
+pT.forEach(function(x,i){if(x.hp>0)ap.push(i)});
+if(!ae.length||!ap.length)return;
+var ei=ae[Math.floor(Math.random()*ae.length)],pi=ap[Math.floor(Math.random()*ap.length)];
+var u=eT[ei],v=pT[pi];
+lungeAttack("e-"+ei,"p-"+pi,function(){
+if(u.rg>=100){
+u.rg=0;var ud=Math.round(u.a*1.6);v.hp-=ud;draw();
+var el=document.getElementById("p-"+pi);if(el)el.classList.add("hit");
+slashEffect("p-"+pi,true);
+pop("p-"+pi,"-"+ud,"#ef4444");
+log("🔥 Địch <b>"+u.n+"</b> lao xuống tung <b>["+u.s+"]</b> đâm <b>"+v.n+"</b> mất <b>"+ud+"</b> máu!");
+}else{
+var dmg=u.a,b="";if(KC[u.p]===v.p){dmg=Math.round(dmg*1.25);b=" (Khắc hệ!)"}
+v.hp-=dmg;u.rg=Math.min(100,u.rg+50);v.rg=Math.min(100,v.rg+25);draw();
+var el2=document.getElementById("p-"+pi);if(el2)el2.classList.add("hit");
+slashEffect("p-"+pi,false);
+pop("p-"+pi,"-"+dmg,"#ef4444");
+log("🗡️ Địch <b>"+u.n+"</b> lao xuống đâm <b>"+v.n+"</b> mất <b>"+dmg+"</b> máu!"+b);
+}
+if(!end())setTimeout(function(){turn=true;log("Lượt của bạn: Chọn tướng xuất chiêu!");draw()},900);
+});
+}
+function end(){
+if(!eT.some(function(x){return x.hp>0})){log("🎉 CHIẾN THẮNG!");document.getElementById("rst-btn").style.display="inline-block";document.getElementById("ult-btn").style.display="none";return true}
+if(!pT.some(function(x){return x.hp>0})){log("💀 THẤT BẠI!");document.getElementById("rst-btn").style.display="inline-block";document.getElementById("ult-btn").style.display="none";return true}
+return false;
+}
+init();
+</script>
+</body>
+</html>
