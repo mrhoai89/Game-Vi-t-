@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Đại Chiến 100 Tướng Việt - v2.0</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: radial-gradient(circle at center, #1e2746, #0b0e17);
+      color: #fff;
+      margin: 0;
+      padding: 8px;
+      text-align: center;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow-x: hidden;
+    }
+    h2 { color: #f1c40f; margin: 4px 0; font-size: 17px; text-transform: uppercase; letter-spacing: 1px; }
+    .zone-label { font-size: 11px; color: #aaa; margin: 3px 0; text-transform: uppercase; }
+    .board { display: flex; justify-content: center; gap: 7px; margin: 4px 0; }
+    .card {
+      background: linear-gradient(145deg, #1b2845, #121a2f);
+      border: 2px solid #4a69bd;
+      border-radius: 10px;
+      width: 31.5%;
+      max-width: 122px;
+      padding: 5px;
+      cursor: pointer;
+      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+      position: relative;
+    }
+    .card.enemy { border-color: #c0392b; }
+    .card.selected { border-color: #f1c40f; transform: translateY(-8px); box-shadow: 0 6px 15px rgba(241, 196, 15, 0.6); }
+    .card.ult-ready { box-shadow: 0 0 12px rgba(243, 156, 18, 0.85); border-color: #f39c12; }
+    .card.dead { opacity: 0.28; filter: grayscale(100%); pointer-events: none; }
+    .card img { width: 100%; height: 88px; object-fit: contain; background: #ffffff; border-radius: 6px; padding: 2px; }
+    .phe-tag { font-size: 9px; padding: 2px 5px; border-radius: 4px; display: inline-block; margin-top: 3px; font-weight: bold; }
+    .phe-tien { background: #9b59b6; }
+    .phe-rong { background: #e67e22; }
+    .phe-son { background: #27ae60; }
+    .phe-thuy { background: #2980b9; }
+    .phe-nhan { background: #7f8c8d; }
+    .name { font-weight: bold; font-size: 11px; margin: 3px 0; color: #f1c40f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-bg { background: #2c3e50; height: 7px; border-radius: 4px; overflow: hidden; margin: 3px 0; }
+    .hp-bar { background: #2ecc71; height: 100%; width: 100%; transition: width 0.3s; }
+    .rage-bar { background: linear-gradient(90deg, #f39c12, #e74c3c); height: 100%; width: 0%; transition: width 0.3s; }
+    .stats { font-size: 9px; color: #ddd; }
+    .center-panel { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 4px 0; }
+    #log-box {
+      background: rgba(15, 52, 96, 0.9);
+      border: 1px solid #3498db;
+      border-radius: 8px;
+      padding: 8px 10px;
+      width: 96%;
+      max-width: 400px;
+      min-height: 46px;
+      font-size: 12.5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.35;
+    }
+    .action-buttons { display: flex; gap: 10px; justify-content: center; min-height: 36px; }
+    .btn { border: none; padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 12.5px; cursor: pointer; transition: 0.2s; }
+    .btn:active { transform: scale(0.95); }
+    #ult-btn { background: linear-gradient(45deg, #e67e22, #e74c3c); color: #fff; box-shadow: 0 0 12px rgba(231, 76, 60, 0.8); display: none; animation: pulse 1s infinite; }
+    #reset-btn { background: #f1c40f; color: #000; display: none; }
+    .floating-text {
+      position: absolute; top: 30%; left: 50%; transform: translateX(-50%);
+      font-weight: 900; font-size: 18px; text-shadow: 0 2px 4px #000;
+      pointer-events: none; z-index: 10; animation: floatUp 0.9s ease-out forwards;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.8); }
+      50% { opacity: 1; transform: translate(-50%, -25px) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%, -45px) scale(1); }
+    }
+    @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+    .hit { animation: shake 0.35s; }
+  </style>
+</head>
+<body>
+  <div>
+    <h2>Đại Chiến 100 Tướng Việt</h2>
+    <div class="zone-label">Đội Hình Địch (Chạm để tấn công)</div>
+    <div class="board" id="enemy-board"></div>
+  </div>
+  <div class="center-panel">
+    <div id="log-box">Chạm vào 1 tướng phe ta bên dưới để bắt đầu!</div>
+    <div class="action-buttons">
+      <button id="ult-btn" class="btn" onclick="useUltimate()">🔥 TUNG TUYỆT CHIÊU</button>
+      <button id="reset-btn" class="btn" onclick="initGame()">🔄 Trận Mới (Đổi Đội Hình)</button>
+    </div>
+  </div>
+  <div>
+    <div class="zone-label">Đội Hình Của Bạn (Xanh: Máu | Cam: Nộ)</div>
+    <div class="board" id="player-board"></div>
+  </div>
+  <script>
+    const KHO_TUONG = [
+      { id: 1, name: "Kinh Dương Vương", phe: "Rồng", pheClass: "phe-rong", maxHp: 1550, atk: 340, skillName: "Long Vương Chấn Thiên", skillType: "aoe", img: "1000004414.png" },
+      { id: 2, name: "Âu Cơ", phe: "Tiên", pheClass: "phe-tien", maxHp: 1350, atk: 310, skillName: "Tiên Mẫu Ban Phúc", skillType: "heal", img: "1000004416.png" },
+      { id: 3, name: "Thanh Long Tướng", phe: "Rồng", pheClass: "phe-rong", maxHp: 1450, atk: 370, skillName: "Thương Rồng Xuyên Phá", skillType: "nuke", img: "1000004449.png" },
+      { id: 4, name: "Thần Nông Đế", phe: "Sơn Thần", pheClass: "phe-son", maxHp: 1600, atk: 300, skillName: "Địa Chấn Sơn Lâm", skillType: "aoe", img: "1000004414.png" },
+      { id: 5, name: "Tiên Dung Công Chúa", phe: "Tiên", pheClass: "phe-tien", maxHp: 1300, atk: 320, skillName: "Linh Khí Hồi Sinh", skillType: "heal", img: "1000004416.png" },
+      { id: 6, name: "Hắc Long Sứ Giả", phe: "Thủy Tộc", pheClass: "phe-thuy", maxHp: 1420, atk: 365, skillName: "Thủy Long Cuồng Nộ", skillType: "nuke", img: "1000004449.png" }
+    ];
+    const KHAC_CHE = { "Sơn Thần": "Thủy Tộc", "Thủy Tộc": "Rồng", "Rồng": "Nhân Giới", "Nhân Giới": "Tiên", "Tiên": "Sơn Thần" };
+    let playerTeam = [], enemyTeam = [], selectedIndex = null, isPlayerTurn = true;
+
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playSound(type) {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
+      if (type === 'hit') {
+        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(180, now); osc.frequency.exponentialRampToValueAtTime(40, now + 0.18);
+        gain.gain.setValueAtTime(0.25, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+        osc.start(now); osc.stop(now + 0.18);
+      } else if (type === 'ult') {
+        osc.type = 'triangle'; osc.frequency.setValueAtTime(220, now); osc.frequency.exponentialRampToValueAtTime(660, now + 0.35);
+        gain.gain.setValueAtTime(0.3, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+        osc.start(now); osc.stop(now + 0.35);
+      } else if (type === 'heal') {
+        osc.type = 'sine'; osc.frequency.setValueAtTime(440, now); osc.frequency.exponentialRampToValueAtTime(880, now + 0.3);
+        gain.gain.setValueAtTime(0.2, now); gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+        osc.start(now); osc.stop(now + 0.3);
+      }
+    }
+
+    function initGame() {
+      const shuffled = [...KHO_TUONG].sort(() => Math.random() - 0.5);
+      playerTeam = shuffled.slice(0, 3).map(t => ({ ...t, hp: t.maxHp, rage: 50 }));
+      enemyTeam = shuffled.slice(3, 6).map(t => ({ ...t, hp: t.maxHp, rage: 50 }));
+      selectedIndex = null; isPlayerTurn = true;
+      document.getElementById("reset-btn").style.display = "none";
+      document.getElementById("ult-btn").style.display = "none";
+      setLog("Trận mới bắt đầu! Chạm vào 1 tướng phe ta bên dưới.");
+      renderBoards();
+    }
+
+    function setLog(text) { document.getElementById("log-box").innerHTML = text; }
+
+    function showFloatingText(cardId, text, color) {
+      const cardEl = document.getElementById(cardId);
+      if (!cardEl) return;
+      const floater = document.createElement("div");
+      floater.className = "floating-text"; floater.style.color = color; floater.innerText = text;
+      cardEl.appendChild(floater);
+      setTimeout(() => floater.remove(), 900);
+    }
+
+    function renderBoards() {
+      const pBoard = document.getElementById("player-board"), eBoard = document.getElementById("enemy-board");
+      pBoard.innerHTML = ""; eBoard.innerHTML = "";
+      playerTeam.forEach((t, idx) => {
+        const hpPercent = Math.max(0, (t.hp / t.maxHp) * 100);
+        const card = document.createElement("div");
+        card.id = `player-${idx}`;
+        card.className = `card ${t.hp <= 0 ? 'dead' : ''} ${selectedIndex === idx ? 'selected' : ''} ${t.rage >= 100 && t.hp > 0 ? 'ult-ready' : ''}`;
+        card.innerHTML = `<img src="${t.img}"><div class="phe-tag ${t.pheClass}">${t.phe}</div><div class="name">${t.name}</div><div class="bar-bg"><div class="hp-bar" style="width:${hpPercent}%"></div></div><div class="bar-bg" style="height:4px;"><div class="rage-bar" style="width:${t.rage}%"></div></div><div class="stats">HP:${Math.max(0, t.hp)} | Nộ:${t.rage}%</div>`;
+        card.onclick = () => selectPlayerCard(idx);
+        pBoard.appendChild(card);
+      });
+      enemyTeam.forEach((t, idx) => {
+        const hpPercent = Math.max(0, (t.hp / t.maxHp) * 100);
+        const card = document.createElement("div");
+        card.id = `enemy-${idx}`;
+        card.className = `card enemy ${t.hp <= 0 ? 'dead' : ''} ${t.rage >= 100 && t.hp > 0 ? 'ult-ready' : ''}`;
